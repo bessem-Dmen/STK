@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <title>Stocks, charges et Excel — STK OptiProd</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-800">
+<main class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+  <header class="mb-6 flex flex-wrap items-center justify-between gap-4">
+    <div><p class="text-sm font-semibold uppercase tracking-wide text-indigo-600">STK OptiProd</p><h1 class="mt-1 text-2xl font-bold">Articles, charges et fichiers Excel</h1><p class="mt-2 text-sm text-slate-600">Import/export réel de classeurs .xlsx — les charges CH restent hors stock.</p></div>
+    <a href="./index.html" class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">Retour à l’application</a>
+  </header>
+  <div class="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"><strong>CH = charge financière :</strong> son stock est toujours égal à zéro. Affectez le montant par unité au produit fini dans l’onglet « Charges » du classeur. Les articles absents du fichier ne sont pas supprimés. Les modifications utilisent le stockage du navigateur sur cette même adresse.</div>
+  <section class="grid gap-5 md:grid-cols-2">
+    <article class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><h2 class="text-lg font-bold">Exporter le classeur modèle</h2><p class="mt-1 text-sm text-slate-600">Crée un fichier .xlsx avec deux feuilles : Articles et Charges. Le fichier contient toutes les références et affectations enregistrées.</p><button id="export-btn" class="mt-4 rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">Télécharger Excel (.xlsx)</button></article>
+    <article class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><h2 class="text-lg font-bold">Importer un classeur Excel</h2><p class="mt-1 text-sm text-slate-600">La première feuille doit contenir « Code » et « Stock ». Une feuille « Charges » est facultative.</p><label for="file-input" class="mt-4 block text-sm font-medium">Sélectionner un fichier .xlsx / .xls</label><input id="file-input" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" class="mt-2 block w-full rounded-lg border border-slate-300 p-2 text-sm"><button id="import-btn" disabled class="mt-4 rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white enabled:hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">Valider et importer</button></article>
+  </section>
+  <section class="mt-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><h2 class="text-lg font-bold">Aperçu / validation</h2><div id="status" role="status" aria-live="polite" class="mt-2 text-sm text-slate-600">Aucun fichier sélectionné.</div><div class="mt-4 max-h-[28rem] overflow-auto"><table class="min-w-full text-left text-sm"><thead class="sticky top-0 bg-slate-100 text-xs uppercase text-slate-600"><tr><th class="p-2">Feuille</th><th class="p-2">Ligne</th><th class="p-2">Code / produit</th><th class="p-2">Désignation / charge</th><th class="p-2">Catégorie / montant</th><th class="p-2">Stock</th><th class="p-2">État</th></tr></thead><tbody id="preview-body"><tr><td colspan="7" class="p-4 text-center text-slate-500">Aperçu vide</td></tr></tbody></table></div></section>
+</main>
+<script>
+(() => {
+  'use strict';
+  const KEY = 'optiprod_mrp_data_v1';
+  const CATEGORIES = new Set(['MP', 'EMB', 'SF', 'PF', 'CH']);
+  const fileInput = document.getElementById('file-input');
+  const importButton = document.getElementById('import-btn');
+  const statusEl = document.getElementById('status');
+  const preview = document.getElementById('preview-body');
+  let staged = null;
+
+  function loadState() {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) throw new Error('Données absentes : ouvrez d’abord l’application STK OptiProd sur ce même site et dans ce navigateur.');
+    const state = JSON.parse(raw);
+    if (!state || !Array.isArray(state.items)) throw new Error('Les données enregistrées sont illisibles.');
+    state.boms = state.boms && typeof state.boms === 'object' ? state.boms : {};
+    state.mrpPlan = state.mrpPlan && typeof state.mrpPlan === 'object' ? state.mrpPlan : {};
+    state.productCharges = state.productCharges && typeof state.productCharges === 'object' ? state.productCharges : {};
+    return state;
+  }
+  const normalize = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  function number(value) {
+    if (typeof value === 'number') return Number.isFinite(value) ? value : NaN;
+    if (value === null || value === undefined || String(value).trim() === '') return NaN;
+    let s = String(value).trim().replace(/[\s\u00a0\u202f']/g, '');
+    if (s.includes(',') && s.includes('.')) s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+    else s = s.replace(',', '.');
+    return Number(s);
+  }
+  function headerIndex(headers, aliases) {
+    const normalized = headers.map(normalize);
+    for (const alias of aliases) { const i = normalized.indexOf(normalize(alias)); if (i !== -1) return i; }
+    return -1;
+  }
+  function message(text, type = 'info') {
+    statusEl.textContent = text;
+    statusEl.className = 'mt-2 text-sm ' + (type === 'error' ? 'text-rose-700' : type === 'success' ? 'text-emerald-700' : 'text-slate-600');
+  }
+  function appendPreview(sheet, line, code, name, category, stock, result, error = false) {
+    const tr = document.createElement('tr');
+    tr.className = error ? 'border-t border-rose-100 bg-rose-50' : 'border-t border-slate-100';
+    [sheet, String(line), code, name, category, stock, result].forEach((value, i) => {
+      const td = document.createElement('td'); td.className = 'p-2 ' + (error && i === 6 ? 'font-medium text-rose-700' : ''); td.textContent = String(value ?? ''); tr.appendChild(td);
+    });
+    preview.appendChild(tr);
+  }
+  function parseArticles(sheet) {
+    const rows = XLSX.utils.sheet_to_json(sheet, {header: 1, defval: '', raw: true, blankrows: false});
+    const h = rows.findIndex(row => row.some(c => String(c ?? '').trim()));
+    if (h < 0) throw new Error('La feuille Articles est vide.');
+    const headers = rows[h];
+    const col = {
+      code: headerIndex(headers, ['Code', 'Reference', 'Référence', 'Ref', 'Article', 'SKU']),
+      name: headerIndex(headers, ['Designation', 'Désignation', 'Nom', 'Name', 'Description']),
+      category: headerIndex(headers, ['Categorie', 'Catégorie', 'Category', 'Type']),
+      stock: headerIndex(headers, ['Stock', 'Stock disponible', 'Stock actuel', 'Quantite', 'Quantity', 'Qty']),
+      unit: headerIndex(headers, ['Unite', 'Unité', 'Unit', 'UOM']),
+      price: headerIndex(headers, ['Prix unitaire', 'Prix', 'Price', 'Unit price', 'PMP'])
+    };
+    if (col.code < 0 || col.stock < 0) throw new Error('La feuille Articles doit contenir les en-têtes Code et Stock.');
+    const seen = new Set(); const result = [];
+    rows.slice(h + 1).forEach((r, offset) => {
+      if (!r.some(v => String(v ?? '').trim())) return;
+      const get = i => i < 0 ? '' : r[i];
+      const code = String(get(col.code) ?? '').trim().toUpperCase();
+      const rawCat = String(get(col.category) || 'MP').trim().toUpperCase();
+      const aliases = {'MATIERE PREMIERE':'MP','MATIÈRE PREMIÈRE':'MP','EMBALLAGE':'EMB','SEMI-FINI':'SF','PRODUIT FINI':'PF','CHARGE':'CH'};
+      const category = aliases[rawCat] || rawCat;
+      let stock = number(get(col.stock));
+      const priceRaw = col.price < 0 || String(get(col.price)).trim() === '' ? 0 : number(get(col.price));
+      const item = {code, name: String(get(col.name) || code).trim(), category, stock, unit: String(get(col.unit) || (category === 'CH' ? 'DA' : 'unité')).trim(), price: priceRaw};
+      let error = '';
+      if (!code) error = 'Code manquant';
+      else if (seen.has(code)) error = 'Code en double dans le classeur';
+      else if (!CATEGORIES.has(category)) error = 'Catégorie invalide (MP, EMB, SF, PF ou CH)';
+      else if (category === 'CH' && Number.isFinite(stock) && stock !== 0) error = 'CH non stockable : indiquez 0 dans Stock';
+      else if (!Number.isFinite(stock) || stock < 0) error = 'Stock invalide';
+      else if (!Number.isFinite(priceRaw) || priceRaw < 0) error = 'Prix/montant invalide';
+      else if (!item.name) error = 'Désignation manquante';
+      if (code) seen.add(code);
+      if (category === 'CH') { stock = 0; item.stock = 0; item.unit = item.unit || 'DA'; }
+      result.push({line: h + offset + 2, item, error});
+    });
+    return result;
+  }
+  function parseCharges(sheet) {
+    if (!sheet) return [];
+    const rows = XLSX.utils.sheet_to_json(sheet, {header: 1, defval: '', raw: true, blankrows: false});
+    const h = rows.findIndex(row => row.some(c => String(c ?? '').trim()));
+    if (h < 0) return [];
+    const headers = rows[h];
+    const col = {
+      product: headerIndex(headers, ['Produit fini', 'Code produit', 'PF', 'Finished product', 'Product code']),
+      charge: headerIndex(headers, ['Code charge', 'Référence charge', 'Charge', 'Charge code']),
+      amount: headerIndex(headers, ['Montant unitaire', 'Montant par unité', 'Montant', 'Amount per unit', 'Unit amount'])
+    };
+    if (col.product < 0 || col.charge < 0 || col.amount < 0) throw new Error('La feuille Charges requiert Produit fini, Code charge et Montant unitaire.');
+    const seen = new Set();
+    return rows.slice(h + 1).flatMap((r, offset) => {
+      if (!r.some(v => String(v ?? '').trim())) return [];
+      const product = String(r[col.product] ?? '').trim().toUpperCase();
+      const charge = String(r[col.charge] ?? '').trim().toUpperCase();
+      const amount = number(r[col.amount]);
+      const key = product + '::' + charge;
+      let error = '';
+      if (!product || !charge) error = 'Code produit/charge manquant';
+      else if (seen.has(key)) error = 'Affectation répétée';
+      else if (!Number.isFinite(amount) || amount < 0) error = 'Montant unitaire invalide';
+      if (key) seen.add(key);
+      return [{line: h + offset + 2, product, charge, amount, error}];
+    });
+  }
+
+  fileInput.addEventListener('change', async () => {
+    staged = null; importButton.disabled = true; preview.replaceChildren();
+    const file = fileInput.files?.[0]; if (!file) return message('Aucun fichier sélectionné.');
+    if (!window.XLSX) return message('La bibliothèque XLSX ne se charge pas. Vérifiez Internet puis rechargez cette page.', 'error');
+    if (!/\.(xlsx|xls)$/i.test(file.name)) return message('Format refusé : sélectionnez un classeur Excel .xlsx ou .xls.', 'error');
+    try {
+      const workbook = XLSX.read(await file.arrayBuffer(), {type:'array'});
+      if (!workbook.SheetNames.length) throw new Error('Aucune feuille dans ce classeur.');
+      const articleSheet = workbook.Sheets['Articles'] || workbook.Sheets[workbook.SheetNames[0]];
+      const articleRows = parseArticles(articleSheet);
+      const chargeRows = parseCharges(workbook.Sheets['Charges']);
+      const state = loadState();
+      const merged = new Map(state.items.map(i => [String(i.code).toUpperCase(), i]));
+      articleRows.forEach(row => { if (!row.error) merged.set(row.item.code, row.item); });
+      chargeRows.forEach(row => {
+        if (row.error) return;
+        if (merged.get(row.product)?.category !== 'PF') row.error = 'Produit fini inexistant ou non catégorisé PF';
+        else if (merged.get(row.charge)?.category !== 'CH') row.error = 'Code charge inexistant ou non catégorisé CH';
+      });
+      articleRows.forEach(r => appendPreview('Articles', r.line, r.item.code, r.item.name, r.item.category, r.item.stock, r.error || 'Prête', !!r.error));
+      chargeRows.forEach(r => appendPreview('Charges', r.line, r.product, r.charge, Number.isFinite(r.amount) ? r.amount : '', '—', r.error || 'Prête', !!r.error));
+      const errors = [...articleRows, ...chargeRows].filter(r => r.error).length;
+      staged = errors ? null : {articleRows, chargeRows};
+      importButton.disabled = !staged;
+      message(errors ? `${articleRows.length} article(s), ${chargeRows.length} affectation(s) lues, ${errors} erreur(s). Aucun changement ne sera enregistré; corrigez le fichier.` : `${articleRows.length} article(s) et ${chargeRows.length} affectation(s) vérifiés. Rien n’a été modifié; cliquez pour confirmer l’import.`, errors ? 'error' : 'success');
+    } catch (e) { staged = null; importButton.disabled = true; message(e.message || 'Impossible de lire ce classeur.', 'error'); }
+  });
+
+  importButton.addEventListener('click', () => {
+    if (!staged) return;
+    try {
+      const state = loadState();
+      const items = state.items.map(i => ({...i}));
+      const index = new Map(items.map((item, i) => [String(item.code).toUpperCase(), i]));
+      let updated = 0, created = 0;
+      for (const {item} of staged.articleRows) {
+        const existingIndex = index.get(item.code);
+        if (existingIndex !== undefined) {
+          items[existingIndex] = {...items[existingIndex], ...item, stock: item.category === 'CH' ? 0 : item.stock}; updated++;
+        } else {
+          items.push({...item, stock: item.category === 'CH' ? 0 : item.stock}); index.set(item.code, items.length - 1); created++;
+          if (item.category === 'PF' || item.category === 'SF') state.boms[item.code] = state.boms[item.code] || [];
+          if (item.category === 'PF') state.mrpPlan[item.code] = state.mrpPlan[item.code] ?? 0;
+        }
+      }
+      const productCharges = {...state.productCharges};
+      staged.chargeRows.forEach(row => {
+        productCharges[row.product] = {...(productCharges[row.product] || {}), [row.charge]: row.amount};
+      });
+      localStorage.setItem(KEY, JSON.stringify({...state, items, productCharges}));
+      staged = null; importButton.disabled = true;
+      message(`Import terminé : ${updated} article(s) mis à jour, ${created} créé(s), ${document.querySelectorAll('#preview-body tr').length - articleRowsCount()} affectation(s) CH enregistrée(s). Rechargez l’application principale.`, 'success');
+    } catch (e) { message(e.message || 'Échec d’import; vérifiez que le stockage navigateur est disponible.', 'error'); }
+  });
+  function articleRowsCount() { return staged?.articleRows.length || 0; }
+
+  document.getElementById('export-btn').addEventListener('click', () => {
+    try {
+      if (!window.XLSX) throw new Error('SheetJS indisponible : vérifiez la connexion Internet.');
+      const state = loadState();
+      const articles = state.items.map(i => ({Code:i.code, Designation:i.name, Categorie:i.category, Stock:i.category === 'CH' ? 0 : i.stock, Unite:i.category === 'CH' ? (i.unit || 'DA') : i.unit, Prix_Unitaire:i.price ?? 0}));
+      const charges = [];
+      Object.entries(state.productCharges).forEach(([pf, chargeMap]) => Object.entries(chargeMap || {}).forEach(([code, amount]) => charges.push({Produit_Fini:pf, Code_Charge:code, Montant_Unitaire:Number(amount)})));
+      const book = XLSX.utils.book_new();
+      const articleSheet = XLSX.utils.json_to_sheet(articles, {header:['Code','Designation','Categorie','Stock','Unite','Prix_Unitaire']});
+      articleSheet['!cols'] = [{wch:18},{wch:36},{wch:15},{wch:14},{wch:12},{wch:18}];
+      XLSX.utils.book_append_sheet(book, articleSheet, 'Articles');
+      const chargeSheet = XLSX.utils.json_to_sheet(charges, {header:['Produit_Fini','Code_Charge','Montant_Unitaire']});
+      chargeSheet['!cols'] = [{wch:20},{wch:20},{wch:22}];
+      XLSX.utils.book_append_sheet(book, chargeSheet, 'Charges');
+      XLSX.writeFile(book, `stk_optiprod_${new Date().toISOString().slice(0,10)}.xlsx`);
+      message(`Classeur Excel exporté : ${articles.length} article(s), ${charges.length} affectation(s) de charges.`, 'success');
+    } catch (e) { message(e.message || 'Échec de l’export XLSX.', 'error'); }
+  });
+})();
+</script>
+</body>
+</html>
