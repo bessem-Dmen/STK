@@ -1,12 +1,1 @@
-{
-  "name": "STK OptiProd - Gestion de production",
-  "short_name": "STK OptiProd",
-  "description": "Gestion des stocks, nomenclatures, MRP et optimisation de production",
-  "start_url": "./index.html",
-  "scope": "./",
-  "display": "standalone",
-  "background_color": "#f4f6f8",
-  "theme_color": "#ed1c24",
-  "lang": "fr",
-  "orientation": "any"
-}
+{"name":"STK OptiProd","short_name":"STK OptiProd","description":"Gestion des stocks, nomenclatures, MRP et optimisation de production","start_url":"./index.html","scope":"./","display":"standalone","background_color":"#f4f6f8","theme_color":"#ed1c24","lang":"fr","orientation":"any"}
