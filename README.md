@@ -1,55 +1,36 @@
 # STK OptiProd
 
-Application web de gestion des stocks, nomenclatures, planification MRP et optimisation de production.
+Application de gestion des stocks, nomenclatures, planification MRP et optimisation de production.
 
 ## Charges CH
 
-La catégorie **CH** est une charge financière et non un produit stockable. Son stock est imposé à zéro; elle ne peut être ni mouvementée ni ajoutée à une nomenclature physique. Associez un montant par unité à un produit fini dans la feuille Excel `Charges`. La base fournit la vue SQL `product_unit_cost` (coût de base + total des charges affectées par unité).
+La catégorie `CH` représente une charge financière, jamais une matière stockée. Les quantités en stock des CH doivent rester à zéro; elles ne sont pas des composants physiques de nomenclature. Dans l’outil Excel, affectez les montants par unité aux produits finis. Le coût unitaire calculé est : coût de base du PF + somme des charges unitaires affectées.
 
-## Import et export Excel XLSX
+## Import / export XLSX
 
-Ouvrir [`excel.html`](./excel.html) depuis le même site et le même navigateur que l’application. La page est un outil dédié d’import/export `.xlsx` et travaille sur la même clé `localStorage` que `index.html`.
+Ouvrir [`excel.html`](./excel.html) depuis le même site et le même navigateur que `index.html`. Exporter les données vers `.xlsx` ou importer un classeur comprenant:
 
-Le classeur exporté a deux feuilles:
+- feuille `Articles`: en-têtes `Code`, `Designation`, `Categorie`, `Stock`, `Unite`, `Prix_Unitaire` (Code et Stock obligatoires);
+- feuille facultative `Charges`: `Produit_Fini`, `Code_Charge`, `Montant_Unitaire`.
 
-- `Articles`: `Code`, `Designation`, `Categorie`, `Stock`, `Unite`, `Prix_Unitaire` (catégories MP, EMB, SF, PF et CH).
-- `Charges`: `Produit_Fini`, `Code_Charge`, `Montant_Unitaire`.
+L’aperçu valide les données avant écriture. Les codes existants sont mis à jour, les nouveaux ajoutés, et les éléments absents du fichier ne sont pas supprimés. Un CH doit avoir stock 0. Rechargez l’application après import.
 
-Pour importer, la première feuille ou la feuille nommée `Articles` doit fournir les en-têtes `Code` et `Stock`. La feuille `Charges` est facultative. L’outil montre un aperçu, valide les références et n’écrit rien tant que toutes les lignes sont valides et que l’utilisateur n’a pas confirmé. Les articles existants sont mis à jour par code; les nouveaux sont ajoutés; les absents ne sont pas supprimés. Après l’import, rechargez `index.html`.
+**Important — état actuel de l’interface:** l’outil `excel.html` prend en charge les classeurs XLSX et les affectations CH. L’écran de gestion historique `index.html` conserve les boutons et exports CSV; ses calculs MRP et son optimiseur ne lisent pas encore `productCharges`. Le coût avec charges est affiché dans l’outil Excel, il ne faut donc pas interpréter le résultat de l’ancien optimiseur comme un calcul incluant les CH.
 
-**À savoir:** cette page fournit l’import/export XLSX et l’enregistrement des associations CH, mais l’interface principale `index.html` conserve encore ses anciens boutons CSV et n’affiche pas le formulaire CH. La valeur des charges est stockée sous `productCharges`; l’écran MRP/optimisation actuel ne la consomme pas encore. Le modèle PostgreSQL est en place, mais l’application web n’est pas synchronisée avec la base.
-
-La bibliothèque SheetJS est chargée par CDN; la page XLSX requiert une connexion Internet.
+La bibliothèque SheetJS vient d’un CDN; l’import/export XLSX nécessite Internet. Les données restent dans `localStorage` du navigateur et ne sont pas synchronisées à PostgreSQL.
 
 ## Démarrage
-
-Ouvrir `index.html` ou déployer avec GitHub Pages. Pour un serveur local:
 
 ```bash
 python3 -m http.server 8080
 ```
 
-Puis ouvrir `http://localhost:8080` ou `http://localhost:8080/excel.html`.
+Ouvrir `http://localhost:8080` pour l’application, ou `http://localhost:8080/excel.html` pour le gestionnaire XLSX.
 
-## Base PostgreSQL
+## PostgreSQL
 
-Nouvelle base:
+Nouvelle base: `psql -v ON_ERROR_STOP=1 -d votre_base -f database/schema.sql`
 
-```bash
-psql -v ON_ERROR_STOP=1 -d votre_base -f database/schema.sql
-```
+Base existante (après sauvegarde): `psql -v ON_ERROR_STOP=1 -d votre_base -f database/migrations/002_product_charges.sql`
 
-Base existante (sauvegarder avant migration):
-
-```bash
-psql -v ON_ERROR_STOP=1 -d votre_base -f database/migrations/002_product_charges.sql
-```
-
-La migration s’arrête si un article CH a un stock non nul; il faut traiter ces quantités manuellement puis la relancer.
-
-## Sauvegarde et sécurité
-
-- Exporter une sauvegarde JSON depuis l’application avant une modification importante.
-- Les données restent locales au navigateur; elles ne sont pas partagées entre appareils.
-- Ne pas stocker de mots de passe ou secrets dans `localStorage`.
-- Ajouter une API et l’authentification avant l’utilisation multiutilisateur.
+La migration s’interrompt si elle trouve des quantités non nulles en stock sur des articles CH; réconciliez ces données avant de la relancer.
