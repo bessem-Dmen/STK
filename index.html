@@ -1,8 +1,9 @@
-<!DOCTYPE>
+<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#ed1c24">
   <title>Gestion production</title>
   <link rel="stylesheet" href="style.css">
   <link rel="manifest" href="manifest.json">
@@ -12,7 +13,6 @@
     <h1>Gestion des consommations</h1>
     <span id="connectionStatus">Hors ligne</span>
   </header>
-
   <main>
     <nav>
       <button data-view="articles">Articles</button>
@@ -32,7 +32,7 @@
 
     <section id="bomView" hidden>
       <h2>Nomenclatures</h2>
-      <select id="bomProduct"></select>
+      <select id="bomProduct" aria-label="Produit"></select>
       <div class="table-wrap"><table>
         <thead><tr><th>Composant</th><th>Quantité</th><th>Unité</th></tr></thead>
         <tbody id="bomTable"></tbody>
@@ -45,23 +45,30 @@
         <select id="productionProduct"></select>
       </label>
       <label>Quantité
-        <input id="productionQuantity" type="number" min="0" step="1" value="1">
+        <input id="productionQuantity" type="number" min="1" step="1" value="1">
       </label>
       <button id="calculateProduction">Calculer</button>
       <div id="productionResult"></div>
     </section>
 
     <section id="importView" hidden>
-      <h2>Import</h2>
-      <label>Fichier CSV articles
-        <input id="articleCsv" type="file" accept=".csv,.txt">
-      </label>
-      <label>Fichier CSV nomenclatures
-        <input id="bomCsv" type="file" accept=".csv,.txt">
-      </label>
+      <h2>Importer des données</h2>
+      <p class="import-help">Sélectionnez un fichier, puis cliquez sur le bouton correspondant pour lancer l’importation.</p>
+      <div class="import-grid">
+        <div class="import-card">
+          <label for="articleCsv">Fichier CSV des articles</label>
+          <input id="articleCsv" type="file" accept=".csv,.txt">
+          <button id="importArticlesBtn" type="button">Importer les articles</button>
+        </div>
+        <div class="import-card">
+          <label for="bomCsv">Fichier CSV des nomenclatures</label>
+          <input id="bomCsv" type="file" accept=".csv,.txt">
+          <button id="importBomBtn" type="button">Importer les nomenclatures</button>
+        </div>
+      </div>
+      <p id="importStatus" role="status" aria-live="polite"></p>
     </section>
   </main>
-
   <script src="app.js"></script>
 </body>
 </html>

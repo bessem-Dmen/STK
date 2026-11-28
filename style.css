@@ -6,11 +6,18 @@ main { max-width: 1400px; margin: auto; padding: 20px; }
 nav { display: flex; gap: 8px; margin-bottom: 20px; }
 button, select, input { min-height: 38px; padding: 8px 12px; }
 button { border: 0; border-radius: 6px; background: #ed1c24; color: white; cursor: pointer; }
+button:hover { background: #c9141c; }
 label { display: inline-flex; flex-direction: column; gap: 6px; margin-right: 12px; }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; background: white; }
 th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
 th { background: #252525; color: white; }
 #productionResult { margin-top: 20px; }
-.low { color: #b00020; font-weight: bold; }
+.low, .error-message { color: #b00020; font-weight: bold; }
+.import-help { color: #555; }
+.import-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.import-card { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 18px; border: 1px solid #ddd; border-radius: 8px; background: white; }
+.import-card label { font-weight: 600; }
+#importStatus { min-height: 24px; margin-top: 16px; }
+.success-message { color: #176b36; font-weight: 600; }
 @media(max-width: 700px) { nav { flex-wrap: wrap; } label { width: 100%; margin-bottom: 12px; } }
