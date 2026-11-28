@@ -34,14 +34,16 @@
     </section>
     <section id="importView" hidden>
       <h2>Importer des données</h2>
-      <p class="import-help">Choisissez votre fichier (CSV, TXT ou fichier tabulé), puis cliquez sur le bouton d’import.</p>
+      <p class="import-help">Téléchargez le modèle Excel, remplissez les feuilles, puis sélectionnez le fichier et lancez l’import.</p>
+      <div class="template-actions"><button id="downloadTemplateBtn" type="button">Télécharger le modèle Excel</button></div>
       <div class="import-grid">
-        <div class="import-card"><label for="articleCsv">Fichier des articles</label><input id="articleCsv" type="file" accept=".csv,.txt,text/csv,text/plain"><button id="importArticlesBtn" type="button">Importer les articles</button></div>
-        <div class="import-card"><label for="bomCsv">Fichier des nomenclatures</label><input id="bomCsv" type="file" accept=".csv,.txt,text/csv,text/plain"><button id="importBomBtn" type="button">Importer les nomenclatures</button></div>
+        <div class="import-card"><label for="articleCsv">Fichier des articles (CSV ou Excel)</label><input id="articleCsv" type="file" accept=".csv,.txt,.xls,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"><button id="importArticlesBtn" type="button">Importer les articles</button></div>
+        <div class="import-card"><label for="bomCsv">Fichier des nomenclatures (CSV ou Excel)</label><input id="bomCsv" type="file" accept=".csv,.txt,.xls,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"><button id="importBomBtn" type="button">Importer les nomenclatures</button></div>
       </div>
       <p id="importStatus" role="status" aria-live="polite">Sélectionnez un fichier pour commencer.</p>
     </section>
   </main>
-  <script src="app.js?v=3"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
