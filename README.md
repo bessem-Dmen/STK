@@ -2,23 +2,28 @@
 
 Application web de gestion des stocks, nomenclatures, planification MRP et optimisation de production.
 
-## Fonctionnalités actuelles
+## Catégorie CH — Charges
 
-- Gestion des matières premières, emballages, semi-finis et produits finis
-- Nomenclatures multi-niveaux
-- Calcul des besoins matières
-- Optimisation des plans de production
-- Import/export CSV et sauvegarde/restauration JSON
-- Fonctionnement hors ligne via PWA
-- Schéma PostgreSQL préparé pour la gestion centralisée
+`CH` désigne une charge financière et non un produit stockable. Une charge n'a ni quantité en stock, ni mouvement de stock, ni consommation physique dans la nomenclature/MRP. Son montant unitaire est rattaché à un produit fini via `product_charge.amount_per_unit` et s'ajoute à la base `article.pmp_da` pour obtenir le coût unitaire, exposé par la vue `product_unit_cost`.
+
+Exemple SQL:
+
+```sql
+INSERT INTO product_charge (finished_article_id, charge_article_id, amount_per_unit)
+SELECT pf.id, ch.id, 12.50
+FROM article AS pf, article AS ch
+WHERE pf.reference = 'P1' AND ch.reference = 'CH-TRANSPORT';
+
+SELECT reference, base_unit_cost, allocated_charges, unit_cost
+FROM product_unit_cost
+WHERE reference = 'P1';
+```
+
+La base PostgreSQL refuse les stocks/mouvements de CH et refuse leur utilisation comme composant physique de nomenclature. Cette distinction est au niveau de la base de données. L’interface HTML actuelle n’est pas encore adaptée à la saisie et à l’affichage des charges ou à leur incorporation dans l’optimiseur navigateur; ne considérez pas cette fonctionnalité UI comme livrée.
 
 ## Démarrage
 
-### Application web
-
-Ouvrir `index.html` dans un navigateur, ou déployer le dépôt avec GitHub Pages.
-
-Pour une application locale sans serveur API:
+Ouvrir `index.html` ou déployer le dépôt avec GitHub Pages. Pour un serveur local:
 
 ```bash
 python3 -m http.server 8080
@@ -26,27 +31,29 @@ python3 -m http.server 8080
 
 Puis ouvrir `http://localhost:8080`.
 
-### PostgreSQL
+## Base PostgreSQL
 
-Installer le schéma avec:
+Pour une nouvelle base, appliquer `database/schema.sql`:
 
 ```bash
-psql -d votre_base -f database/schema.sql
+psql -v ON_ERROR_STOP=1 -d votre_base -f database/schema.sql
 ```
 
-Le schéma actuel décrit les articles, nomenclatures, mouvements de stock, ordres de production et utilisateurs.
+Pour une base existante, sauvegarder d’abord puis appliquer la migration:
 
-## Stockage
+```bash
+psql -v ON_ERROR_STOP=1 -d votre_base -f database/migrations/002_product_charges.sql
+```
 
-La version web utilise actuellement le stockage `localStorage` et reste adaptée à un usage mono-utilisateur. Les données centralisées, les droits utilisateurs et la synchronisation hors ligne seront connectés à PostgreSQL lors de l’intégration API.
+La migration s’arrête sans modifier les données si elle détecte un stock CH non nul. Traitez ces quantités manuellement, puis relancez-la. Elle ajoute la table d’affectation des charges, les validations et la vue de coût unitaire.
 
-## Sauvegarde
+## Stockage et limites
 
-Utiliser les boutons d’export JSON ou CSV disponibles dans l’application avant toute modification importante des données.
+L’application web utilise `localStorage` et convient actuellement à un usage mono-utilisateur. Elle n’est pas reliée à PostgreSQL: la migration ci-dessus prépare le modèle de données, elle ne synchronise pas l’interface. Les imports/exports Excel XLSX ne sont pas inclus dans le dépôt `main` courant.
 
-## Sécurité
+## Sauvegarde et sécurité
 
-- Valider toutes les valeurs côté serveur avant toute écriture PostgreSQL
-- N’autoriser que les opérations atomiques pour les mouvements de stock
-- Ne jamais utiliser `localStorage` pour des secrets ou mots de passe
-- Ajouter l’authentification avant toute ouverture multi-utilisateurs
+- Exporter une sauvegarde JSON depuis l’application avant une modification importante.
+- Ajouter l’authentification avant toute ouverture multi-utilisateur.
+- Valider toutes les écritures côté serveur lors de l’intégration API.
+- Ne jamais stocker de secrets ou mots de passe dans `localStorage`.
