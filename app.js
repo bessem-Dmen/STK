@@ -1,2 +1,16 @@
-// OptiProd's application logic is included in the inline script in index.html.
-// This legacy file is intentionally kept as a valid JavaScript file for older links.
+// API prévue pour remplacer progressivement le stockage navigateur.
+// Cette couche sera utilisée avec PostgreSQL dans la prochaine étape.
+
+window.STK_CONFIG = Object.freeze({
+  storageKey: "stk_optiprod_data_v1",
+  apiBaseUrl: "",
+  offlineMode: true
+});
+
+window.addEventListener("DOMContentLoaded", () => {
+  if (!("serviceWorker" in navigator)) return;
+
+  navigator.serviceWorker.register("./service-worker.js").catch(error => {
+    console.warn("Enregistrement du service worker impossible:", error);
+  });
+});
