@@ -1,4 +1,4 @@
-const CACHE = "stk-v8";
+const CACHE = "stk-v9";
 const ASSETS = ["./", "./index.html", "./excel.html", "./style.css", "./app.js", "./manifest.json"];
 
 self.addEventListener("install", event => {
