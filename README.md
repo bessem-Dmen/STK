@@ -18,6 +18,3 @@ Démarrage local:
 
 ```bash
 python3 -m http.server 8080
-```
-
-La bibliothèque Excel est chargée par CDN. Les données restent locales au navigateur et ne sont pas synchronisées à PostgreSQL.
