@@ -1,0 +1,16 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Segoe UI, sans-serif; background: #f4f6f8; color: #202124; }
+header { display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; background: #ed1c24; color: white; }
+header h1 { margin: 0; font-size: 22px; }
+main { max-width: 1400px; margin: auto; padding: 20px; }
+nav { display: flex; gap: 8px; margin-bottom: 20px; }
+button, select, input { min-height: 38px; padding: 8px 12px; }
+button { border: 0; border-radius: 6px; background: #ed1c24; color: white; cursor: pointer; }
+label { display: inline-flex; flex-direction: column; gap: 6px; margin-right: 12px; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; background: white; }
+th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+th { background: #252525; color: white; }
+#productionResult { margin-top: 20px; }
+.low { color: #b00020; font-weight: bold; }
+@media(max-width: 700px) { nav { flex-wrap: wrap; } label { width: 100%; margin-bottom: 12px; } }

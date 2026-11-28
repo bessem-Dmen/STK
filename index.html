@@ -1,0 +1,67 @@
+<!DOCTYPE>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestion production</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+</head>
+<body>
+  <header>
+    <h1>Gestion des consommations</h1>
+    <span id="connectionStatus">Hors ligne</span>
+  </header>
+
+  <main>
+    <nav>
+      <button data-view="articles">Articles</button>
+      <button data-view="bom">Nomenclatures</button>
+      <button data-view="production">Production</button>
+      <button data-view="import">Import</button>
+    </nav>
+
+    <section id="articlesView">
+      <h2>Articles</h2>
+      <input id="articleSearch" type="search" placeholder="Rechercher une référence ou désignation">
+      <div class="table-wrap"><table>
+        <thead><tr><th>Référence</th><th>Désignation</th><th>Stock</th><th>PMP DA</th><th>Catégorie</th><th>Unité</th></tr></thead>
+        <tbody id="articlesTable"></tbody>
+      </table></div>
+    </section>
+
+    <section id="bomView" hidden>
+      <h2>Nomenclatures</h2>
+      <select id="bomProduct"></select>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Composant</th><th>Quantité</th><th>Unité</th></tr></thead>
+        <tbody id="bomTable"></tbody>
+      </table></div>
+    </section>
+
+    <section id="productionView" hidden>
+      <h2>Calcul de production</h2>
+      <label>Produit fini
+        <select id="productionProduct"></select>
+      </label>
+      <label>Quantité
+        <input id="productionQuantity" type="number" min="0" step="1" value="1">
+      </label>
+      <button id="calculateProduction">Calculer</button>
+      <div id="productionResult"></div>
+    </section>
+
+    <section id="importView" hidden>
+      <h2>Import</h2>
+      <label>Fichier CSV articles
+        <input id="articleCsv" type="file" accept=".csv,.txt">
+      </label>
+      <label>Fichier CSV nomenclatures
+        <input id="bomCsv" type="file" accept=".csv,.txt">
+      </label>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
